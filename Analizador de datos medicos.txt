@@ -1,0 +1,98 @@
+import pandas as pd
+import seaborn as sns
+import matplotlib.pyplot as plt
+import numpy as np
+
+df = pd.read_csv('medical_examination.csv')
+
+
+bmi = df['weight'] / ((df['height'] / 100) ** 2)
+df['overweight'] = (bmi > 25).astype(int)
+
+
+df['cholesterol'] = (df['cholesterol'] > 1).astype(int)
+df['gluc'] = (df['gluc'] > 1).astype(int)
+
+
+def draw_cat_plot():
+    """
+    Draw the categorical plot and return the matplotlib figure object.
+    """
+
+    df_cat = pd.melt(
+        df,
+        id_vars=['cardio'],
+        value_vars=['cholesterol', 'gluc', 'smoke', 'alco', 'active', 'overweight']
+    )
+
+
+    df_cat = df_cat.groupby(['cardio', 'variable', 'value']).size().reset_index(name='total')
+
+
+    catplot = sns.catplot(
+        data=df_cat,
+        x='variable',
+        y='total',
+        hue='value',
+        col='cardio',
+        kind='bar',
+        height=5,
+        aspect=1
+    )
+
+    catplot.set_axis_labels("variable", "total")
+    catplot.set_titles("cardio = {col_name}")
+
+    fig = catplot.fig
+
+
+    return fig
+
+
+def draw_heat_map():
+    """
+    Clean the data, calculate the correlation matrix and draw the heatmap.
+    Return the matplotlib figure object.
+    """
+
+    df_heat = df.copy()
+
+    df_heat = df_heat[df_heat['ap_lo'] <= df_heat['ap_hi']]
+
+    h_low = df_heat['height'].quantile(0.025)
+    h_high = df_heat['height'].quantile(0.975)
+    df_heat = df_heat[(df_heat['height'] >= h_low) & (df_heat['height'] <= h_high)]
+
+    w_low = df_heat['weight'].quantile(0.025)
+    w_high = df_heat['weight'].quantile(0.975)
+    df_heat = df_heat[(df_heat['weight'] >= w_low) & (df_heat['weight'] <= w_high)]
+x
+    corr = df_heat.corr()
+
+    mask = np.triu(np.ones_like(corr, dtype=bool))
+
+    fig, ax = plt.subplots(figsize=(12, 10))
+
+    sns.heatmap(
+        corr,
+        mask=mask,
+        annot=True,
+        fmt='.1f',
+        linewidths=0.5,
+        square=True,
+        cbar_kws={'shrink': 0.5},
+        ax=ax,
+        center=0,
+        vmax=0.3
+    )
+
+
+    return fig
+
+
+if __name__ == "__main__":
+    fig1 = draw_cat_plot()
+    fig1.savefig('catplot.png')
+
+    fig2 = draw_heat_map()
+    fig2.savefig('heatmap.png')
